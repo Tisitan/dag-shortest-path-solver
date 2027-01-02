@@ -7,29 +7,73 @@ gc.disable()
 import os
 from _collections import deque
 from _operator import itemgetter
-from itertools import islice
 
 
-INF = 10_000_000_000_000
+FINF = float("inf")
+
+
+def _dfs(
+    cache,
+    row,
+    push,
+    pop,
+    _next=next,
+    _type=type,
+    _list=list,
+    _float=float,
+    _FINF=FINF,
+    _iter=iter,
+):
+    cur_u = None
+    best = _FINF
+    while True:
+        for u in row:
+            w = _next(row)
+            d = cache[u]
+            if d is None:
+                continue
+            if _type(d) is _list:
+                if not d:
+                    cache[u] = None
+                    continue
+                push((cur_u, row, best, w))
+                cur_u = u
+                row = _iter(d)
+                best = _FINF
+                break
+            c = d + _float(w)
+            if c < best:
+                best = c
+        else:
+            if cur_u is None:
+                return best
+            if best is _FINF:
+                cache[cur_u] = None
+                cur_u, row, best, w = pop()
+            else:
+                cache[cur_u] = best
+                c = best
+                cur_u, row, best, w = pop()
+                c += _float(w)
+                if c < best:
+                    best = c
 
 
 def solve(data):
     _iter = iter
-    _next = next
-    _type = type
-    _list = list
     _int = int
     _len = len
-    _str = str
     _zip = zip
     _map = map
-    _INF = INF
+    _min = min
+    _sum = sum
+    _FINF = FINF
     _ig = itemgetter
     _extend = list.extend
     _clear = list.clear
-    _islice = islice
     consume = deque(maxlen=0).extend
     data_find = data.find
+    dfs = _dfs
 
     dlen = _len(data)
     while dlen and data[dlen - 1] == 10:
@@ -37,14 +81,13 @@ def solve(data):
     end = data_find(b"\n", 16384)
     if end < 0 or end >= dlen:
         end = dlen
-    fields = data[0:end].replace(b"\n", b" ").decode("latin-1").split(" ")
+    fields = data[0:end].replace(b"\n", b" ").split(b" ")
     start = end + 1
     flen = _len(fields)
     graphs = _int(fields[0])
     i = 1
     incoming = {}
     all_rows = []
-    keys = []
     answers = []
     stack = []
     push = stack.append
@@ -55,7 +98,7 @@ def solve(data):
             end = data_find(b"\n", start + 16384)
             if end < 0 or end >= dlen:
                 end = dlen
-            fields = data[start:end].replace(b"\n", b" ").decode("latin-1").split(" ")
+            fields = data[start:end].replace(b"\n", b" ").split(b" ")
             start = end + 1
             flen = _len(fields)
             i = 0
@@ -63,24 +106,37 @@ def solve(data):
         m = _int(fields[i + 1])
         i += 2
         if not m:
-            answers.append("INF")
+            answers.append(b"INF")
+            continue
+        if m == 1:
+            if i == flen:
+                end = data_find(b"\n", start + 16384)
+                if end < 0 or end >= dlen:
+                    end = dlen
+                fields = data[start:end].replace(b"\n", b" ").split(b" ")
+                start = end + 1
+                flen = _len(fields)
+                i = 0
+            if fields[i] == b"0" and fields[i + 1] == b"%d" % (n - 1):
+                answers.append(fields[i + 2])
+            else:
+                answers.append(b"INF")
+            i += 3
             continue
 
         cur = _len(all_rows)
         if n > cur:
             for j in range(cur, n):
-                k = _str(j)
                 row = []
-                incoming[k] = row
+                incoming[b"%d" % j] = row
                 all_rows.append(row)
-                keys.append(k)
 
         while m:
             if i == flen:
                 end = data_find(b"\n", start + 16384)
                 if end < 0 or end >= dlen:
                     end = dlen
-                fields = data[start:end].replace(b"\n", b" ").decode("latin-1").split(" ")
+                fields = data[start:end].replace(b"\n", b" ").split(b" ")
                 start = end + 1
                 flen = _len(fields)
                 i = 0
@@ -101,51 +157,60 @@ def solve(data):
             i = e
             m -= count
 
-        t_edges = incoming[keys[n - 1]]
+        t_edges = all_rows[n - 1]
         if not t_edges:
-            answers.append("INF")
-        elif _len(t_edges) == 2 and t_edges[0] == "0":
-            answers.append(t_edges[1])
+            answers.append(b"INF")
+        elif n == 2:
+            answers.append(
+                t_edges[1]
+                if _len(t_edges) == 2
+                else b"%d" % _min(_map(_int, t_edges[1::2]))
+            )
         else:
-            cache = incoming.copy()
-            cache["0"] = 0
-            cur_u = None
-            row = _iter(t_edges)
-            best = _INF
-            while True:
-                for u in row:
-                    w = _next(row)
-                    d = cache[u]
-                    if d is _INF:
-                        continue
-                    if _type(d) is _list:
-                        if not d:
-                            cache[u] = _INF
-                            continue
-                        push((cur_u, row, best, w))
-                        cur_u = u
-                        row = _iter(d)
-                        best = _INF
-                        break
-                    c = d + _int(w)
-                    if c < best:
-                        best = c
+            tail_ws = None
+            if _len(t_edges) == 2:
+                u = t_edges[0]
+                if u == b"0":
+                    answers.append(t_edges[1])
+                    t_edges = None
                 else:
-                    if cur_u is None:
-                        break
-                    cache[cur_u] = best
-                    res = best
-                    cur_u, row, best, w = pop()
-                    if res is not _INF:
-                        c = res + _int(w)
-                        if c < best:
-                            best = c
-            answers.append("INF" if best is _INF else _str(best))
+                    d = incoming[u]
+                    if not d:
+                        answers.append(b"INF")
+                        t_edges = None
+                    else:
+                        ws = [t_edges[1]]
+                        wapp = ws.append
+                        while _len(d) == 2:
+                            wapp(d[1])
+                            u = d[0]
+                            if u == b"0":
+                                answers.append(b"%d" % _sum(_map(_int, ws)))
+                                t_edges = None
+                                break
+                            d = incoming[u]
+                        if t_edges is not None:
+                            if not d:
+                                answers.append(b"INF")
+                                t_edges = None
+                            else:
+                                t_edges = d
+                                tail_ws = ws
+            if t_edges is not None:
+                cache = incoming if g + 1 == graphs else incoming.copy()
+                cache[b"0"] = 0.0
+                best = dfs(cache, _iter(t_edges), push, pop)
+                if best is _FINF:
+                    answers.append(b"INF")
+                elif tail_ws is None:
+                    answers.append(b"%d" % _int(best))
+                else:
+                    answers.append(b"%d" % (_int(best) + _sum(_map(_int, tail_ws))))
 
         if g + 1 < graphs:
-            consume(_map(_clear, all_rows if n == _len(all_rows) else _islice(all_rows, n)))
+            consume(_map(_clear, all_rows if n == _len(all_rows) else all_rows[:n]))
 
-    return "\n".join(answers) + "\n"
+    return b"\n".join(answers) + b"\n"
 
 
 def main():
@@ -165,9 +230,8 @@ def main():
             chunks.append(part)
             rem -= len(part)
         data = b"".join(chunks)
-    os.close(fd)
 
-    out = solve(data).encode("ascii")
+    out = solve(data)
     out_fd = os.open(
         destination + "/" + name[:-3] + ".out",
         os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
